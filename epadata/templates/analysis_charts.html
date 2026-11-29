@@ -1,0 +1,217 @@
+{# NEW (Phase 2): interactive charts. The figure is built on the server (charts.py) and drawn here with Plotly. #}
+{% extends "base.html" %}
+{% block title %}Charts{% endblock %}
+{% block head %}
+    <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+    <style>
+        /* the colours of the charts: light by default, dark when the page uses Bootstrap's dark theme */
+        #chart-area { min-height: 320px; }
+        .chart-note { max-width: 70ch; }
+    </style>
+{% endblock %}
+{% block header %}
+    <div class="w-100">
+        <h1 class="mb-1">Charts</h1>
+        <p class="text-body-secondary mb-0">Pick a chart and a variable. The filters are the same as on the other analysis pages.</p>
+    </div>
+{% endblock %}
+{% block content %}
+    {% include "fragments/analysis_tabs.html" %}
+    <section class="card shadow-sm">
+        <div class="card-body">
+            <form method="get" action="{{ url_for('analysis.charts_page') }}" class="row g-3" id="chart-form">
+                {% include "fragments/analysis_filters.html" %}
+                <div class="col-12"><hr class="my-1" /></div>
+
+                <div class="col-md-4">
+                    <label class="form-label" for="chart">Chart</label>
+                    <select class="form-select" id="chart" name="chart">
+                        {% for key, label in chart_types.items() %}
+                            <option value="{{ key }}" {% if key == chart %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-5" data-for="line bar histogram box">
+                    <label class="form-label" for="variable">Variable</label>
+                    <select class="form-select" id="variable" name="variable">
+                        {% for key, label, unit in variables %}
+                            <option value="{{ key }}" {% if key == p.variable %}selected{% endif %}>{{ label }} ({{ unit }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-5" data-for="scatter">
+                    <label class="form-label" for="x_var">Horizontal axis (x)</label>
+                    <select class="form-select" id="x_var" name="x_var">
+                        {% for key, label, unit in variables %}
+                            <option value="{{ key }}" {% if key == p.x_var %}selected{% endif %}>{{ label }} ({{ unit }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-5" data-for="scatter">
+                    <label class="form-label" for="y_var">Vertical axis (y)</label>
+                    <select class="form-select" id="y_var" name="y_var">
+                        {% for key, label, unit in variables %}
+                            <option value="{{ key }}" {% if key == p.y_var %}selected{% endif %}>{{ label }} ({{ unit }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-3" data-for="line bar box scatter">
+                    <label class="form-label" for="group_by">
+                        <span data-for-inline="line">One line per</span>
+                        <span data-for-inline="bar">Rank by</span>
+                        <span data-for-inline="box">One box per</span>
+                        <span data-for-inline="scatter">Colour by</span>
+                    </label>
+                    <select class="form-select" id="group_by" name="group_by">
+                        {% for key, label in group_choices.items() %}
+                            <option value="{{ key }}" {% if key == p.group_by %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2" data-for="line bar">
+                    <label class="form-label" for="aggregate">Combine values by</label>
+                    <select class="form-select" id="aggregate" name="aggregate">
+                        <option value="sum" {% if p.aggregate == 'sum' %}selected{% endif %}>Total</option>
+                        <option value="mean" {% if p.aggregate == 'mean' %}selected{% endif %}>Average</option>
+                        <option value="median" {% if p.aggregate == 'median' %}selected{% endif %}>Median</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2" data-for="bar">
+                    <label class="form-label" for="direction">Show</label>
+                    <select class="form-select" id="direction" name="direction">
+                        <option value="top" {% if p.direction == 'top' %}selected{% endif %}>Highest</option>
+                        <option value="bottom" {% if p.direction == 'bottom' %}selected{% endif %}>Lowest</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2" data-for="bar box">
+                    <label class="form-label" for="n">Number of groups</label>
+                    <input class="form-control" id="n" name="n" type="number" min="1" max="50" value="{{ p.n }}" />
+                </div>
+                <div class="col-6 col-md-2" data-for="heatmap">
+                    <label class="form-label" for="method">Correlation</label>
+                    <select class="form-select" id="method" name="method">
+                        <option value="spearman" {% if p.method == 'spearman' %}selected{% endif %}>Spearman (ranks)</option>
+                        <option value="pearson" {% if p.method == 'pearson' %}selected{% endif %}>Pearson (straight line)</option>
+                    </select>
+                </div>
+
+                <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
+                    <div class="form-check" data-for="histogram box">
+                        <input class="form-check-input" type="checkbox" id="log" name="log" value="1" {% if p.log %}checked{% endif %} />
+                        <label class="form-check-label" for="log">Log scale</label>
+                    </div>
+                    <div class="form-check" data-for="scatter">
+                        <input class="form-check-input" type="checkbox" id="log_x" name="log_x" value="1" {% if p.log_x %}checked{% endif %} />
+                        <label class="form-check-label" for="log_x">Log scale on x</label>
+                    </div>
+                    <div class="form-check" data-for="scatter">
+                        <input class="form-check-input" type="checkbox" id="log_y" name="log_y" value="1" {% if p.log_y %}checked{% endif %} />
+                        <label class="form-check-label" for="log_y">Log scale on y</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary ms-auto">Draw chart</button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    {% if f.errors %}
+        <div class="alert alert-warning mt-3 mb-0">{% for e in f.errors %}<div>{{ e }}</div>{% endfor %}</div>
+    {% endif %}
+
+    <section class="card shadow-sm mt-3">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h2 class="h5 mb-0">{{ chart_types[chart] }}</h2>
+                {% if spec %}
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="save-png">Save image (PNG)</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="save-svg">Save image (SVG)</button>
+                        <a class="btn btn-outline-primary btn-sm" href="{{ dl() }}">Data (CSV)</a>
+                        <a class="btn btn-outline-primary btn-sm" href="{{ dl('xlsx') }}">Data (Excel)</a>
+                    </div>
+                {% endif %}
+            </div>
+            <p class="small text-body-secondary mb-2">
+                {% for label, value in filter_text.items() %}{{ label }}: {{ value }}{% if not loop.last %} &middot; {% endif %}{% endfor %}
+                &middot; {{ '{:,}'.format(records) }} unit-years
+            </p>
+
+            {% if empty %}
+                <div class="alert alert-secondary mb-0">{{ empty }}</div>
+            {% else %}
+                {# CHANGED: the figure and the file name travel in data- attributes, so the script block below needs
+                   no template tags (editors flag those as errors). tojson makes the text safe in a quoted attribute. #}
+                <div id="chart-area" role="img" aria-label="{{ chart_types[chart] }}. The numbers are in the table below the chart."
+                     data-file="{{ file_name }}" data-spec='{{ spec|tojson }}'></div>
+                {% for note in notes %}<p class="small text-body-secondary chart-note mb-1">{{ note }}</p>{% endfor %}
+                <p class="small text-body-secondary chart-note mb-0">Hover for exact values, drag to zoom, double-click to reset. These are potential impacts and reported emissions, not measured harm.</p>
+
+                <details class="mt-3">
+                    <summary class="fw-semibold">Show the numbers behind this chart as a table{% if data_total > 100 %} (first 100 of {{ '{:,}'.format(data_total) }} rows){% endif %}</summary>
+                    <div class="table-responsive mt-2" style="max-height: 24rem;">
+                        <table class="table table-sm table-striped mb-0">
+                            <thead><tr>{% for c in data_columns %}<th {% if not loop.first %}class="text-end"{% endif %}>{{ c }}</th>{% endfor %}</tr></thead>
+                            <tbody>
+                                {% for row in data_rows %}
+                                    <tr>{% for cell in row %}<td {% if not loop.first %}class="text-end"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            {% endif %}
+        </div>
+    </section>
+{% endblock %}
+{% block scripts %}
+    <script>
+        // 1. Show only the controls that belong to the chosen chart
+        (function () {
+            const select = document.getElementById('chart');
+            function update() {
+                const kind = select.value;
+                document.querySelectorAll('[data-for]').forEach(function (el) {
+                    el.classList.toggle('d-none', el.dataset.for.split(' ').indexOf(kind) === -1);
+                });
+                document.querySelectorAll('[data-for-inline]').forEach(function (el) {
+                    el.classList.toggle('d-none', el.dataset.forInline !== kind);
+                });
+            }
+            select.addEventListener('change', update);
+            update();
+        })();
+
+        // 2. Draw the chart. The server writes colour placeholders ("@s1", "@ink" ...); fill them in here
+        //    from the light or dark palette (validated categorical palette, same eight hues in both modes).
+        (function () {
+            const area = document.getElementById('chart-area');
+            if (!area || typeof Plotly === 'undefined') { return; }
+            const dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+            const palette = dark ? {
+                ink: '#f0efec', ink2: '#c3c2b7', grid: '#383835', other: '#8f8e89',
+                s1: '#3987e5', s2: '#d95926', s3: '#199e70', s4: '#c98500', s5: '#d55181', s6: '#0ca30c', s7: '#9085e9', s8: '#e66767',
+                div0: '#3987e5', div1: '#256abf', div2: '#383835', div3: '#c24a4a', div4: '#e66767'
+            } : {
+                ink: '#0b0b0b', ink2: '#52514e', grid: '#e4e3df', other: '#8f8e89',
+                s1: '#2a78d6', s2: '#eb6834', s3: '#1baf7a', s4: '#eda100', s5: '#e87ba4', s6: '#008300', s7: '#6250d6', s8: '#e34948',
+                div0: '#104281', div1: '#5598e7', div2: '#f0efec', div3: '#ee8a89', div4: '#a82a2a'
+            };
+            const spec = JSON.parse(JSON.stringify(JSON.parse(area.dataset.spec), function (key, value) {
+                return (typeof value === 'string' && value.charAt(0) === '@' && palette[value.slice(1)]) ? palette[value.slice(1)] : value;
+            }));
+            const name = area.dataset.file;
+            Plotly.newPlot(area, spec.data, spec.layout, {
+                responsive: true, displaylogo: false, modeBarButtonsToRemove: ['select2d', 'lasso2d'],
+                toImageButtonOptions: { format: 'png', filename: name, scale: 2 }
+            });
+            function save(format) {
+                Plotly.downloadImage(area, { format: format, filename: name, width: 1200, height: Math.max(600, spec.layout.height || 480), scale: 2 });
+            }
+            document.getElementById('save-png').addEventListener('click', function () { save('png'); });
+            document.getElementById('save-svg').addEventListener('click', function () { save('svg'); });
+        })();
+    </script>
+{% endblock %}

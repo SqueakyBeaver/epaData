@@ -1,4 +1,5 @@
 *.csv
+!traci_factors.csv
 !sampledata.csv
 uploads/*
 !uploads/.gitkeep

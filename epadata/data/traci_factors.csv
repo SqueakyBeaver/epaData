@@ -1,0 +1,12 @@
+traci_version,campd_pollutant,substance,cas,medium,impact_category,factor,factor_unit,verified,source_note
+2.2,CO2,CARBON DIOXIDE,124-38-9,air,Global Climate,1,kg CO2 eq / kg,yes,sheet 'Substances'
+2.2,SO2,SULFUR DIOXIDE,7446-09-5,air,Acidification,1,kg SO2 eq / kg,yes,sheet 'Substances'
+2.2,SO2,SULFUR DIOXIDE,7446-09-5,air,HH Particulate,0.06111111111111111,PM2.5 eq / kg,yes,sheet 'Substances'
+2.2,NOX,NITRIC OXIDE,10102-43-9,air,Acidification,1.07,kg SO2 eq / kg,NO,sheet 'Substances'
+2.2,NOX,NITRIC OXIDE,10102-43-9,air,Photochemical Oxidation Formation,24.793589743589738,kg O3 eq / kg,NO,sheet 'Substances'
+2.2,NOX,NITROGEN DIOXIDE,10102-44-0,air,Acidification,0.7,kg SO2 eq / kg,NO,sheet 'Substances'
+2.2,NOX,NITROGEN DIOXIDE,10102-44-0,air,HH Particulate,0.007222222222222222,PM2.5 eq / kg,NO,sheet 'Substances'
+2.2,NOX,NITROGEN DIOXIDE,10102-44-0,air,Photochemical Oxidation Formation,16.845333333333333,kg O3 eq / kg,NO,sheet 'Substances'
+2.2,NOX,NITROGEN OXIDES,,air,Acidification,0.7,kg SO2 eq / kg,yes,sheet 'Substances'
+2.2,NOX,NITROGEN OXIDES,,air,HH Particulate,0.007222222222222222,PM2.5 eq / kg,yes,sheet 'Substances'
+2.2,NOX,NITROGEN OXIDES,,air,Photochemical Oxidation Formation,24.793589743589738,kg O3 eq / kg,yes,sheet 'Substances'

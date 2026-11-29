@@ -227,7 +227,10 @@ result/
 .DS_Store
 
 *.csv
+!traci_factors.csv
 !sampledata.csv
 uploads/*
 !uploads/.gitkeep
 search_index/
+!epadata/data/traci_factors.csv
+epadata/data/models/

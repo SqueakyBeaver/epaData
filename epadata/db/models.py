@@ -226,7 +226,7 @@ class AnnualRecord(Base):
     )
 
 
-#  (Phase 2): EPA TRACI characterization factors ---------------------------------------
+# NEW (Phase 2): EPA TRACI characterization factors ---------------------------------------
 class TraciFactor(Base):
     """One TRACI factor: how much ONE KILOGRAM of a pollutant (released to air) contributes to ONE
     impact category. Example: CO2, "Global warming", 1.0, "kg CO2 eq / kg".
@@ -258,6 +258,36 @@ class TraciFactor(Base):
             "campd_pollutant IN ('CO2', 'SO2', 'NOX')", name="ck_traci_pollutant"
         ),
     )
+
+
+class PredictionModel(Base):
+    """NEW (Phase 2): one row per evaluated model of a prediction experiment (baselines included).
+
+    A trained scikit-learn model is saved as a joblib file (file_name, in epadata/data/models/); this row
+    holds everything needed to reproduce and explain it: features, parameters, training / validation /
+    test periods, metrics and the filters of the data it was trained on. Baselines have no file.
+    """
+
+    __tablename__ = "prediction_model"
+
+    id: Mapped[int] = mapped_column(init=False, primary_key=True)
+    experiment: Mapped[str] = mapped_column(index=True)  # groups the models trained in one run
+    created_at: Mapped[datetime]
+    name: Mapped[str]  # "Ridge regression", "Median baseline", ...
+    kind: Mapped[str]  # "baseline" or "model"
+    target: Mapped[str]  # "co2_mass_next_year"
+    features: Mapped[list[str]] = mapped_column(JSON)
+    params: Mapped[dict] = mapped_column(JSON)
+    train_period: Mapped[str]
+    validation_period: Mapped[str]
+    test_period: Mapped[str]
+    row_counts: Mapped[dict] = mapped_column(JSON)  # {"train": n, "validation": n, "test": n}
+    metrics: Mapped[dict] = mapped_column(JSON)  # {"validation": {...}, "test": {...}, "train": {...}}
+    filters: Mapped[dict] = mapped_column(JSON)  # the analysis filters (text) of the training data
+    training_ranges: Mapped[dict] = mapped_column(JSON)  # min / max of each numeric feature, categories seen
+    software: Mapped[str]  # pipeline + scikit-learn versions
+    file_name: Mapped[str | None] = mapped_column(default=None)
+    selected: Mapped[bool] = mapped_column(default=False)  # the best model on the validation period
 
 
 # ---- lookup tables the CAMPD client uses for dropdown lists ----------------

@@ -4,18 +4,21 @@
 #   /analysis/stats       descriptive statistics, grouped statistics, rankings
 #   /analysis/compare     compare two groups (states, fuels, unit types, periods, with / without a control)
 #   /analysis/impact      potential TRACI impacts, totalled by state, year, fuel, facility ...
+#   /analysis/charts      interactive Plotly charts (line, bar, histogram, box, scatter, heat map)
+#   /analysis/predict     train and compare prediction models (next year's CO2), see saved experiments
+#   /analysis/sensitivity one-variable-at-a-time curves and scenarios for a saved prediction model
 #   /analysis/traci       the stored TRACI factors, and where a reviewed factor file is imported
 import math
 import numbers
 from pathlib import Path
 
 import pandas as pd
-from flask import Blueprint, render_template, request, url_for
+from flask import Blueprint, abort, redirect, render_template, request, url_for
 from sqlalchemy import select
 
-from epadata import dataset_builder, summary_stats, traci
+from epadata import charts, dataset_builder, prediction, sensitivity, summary_stats, traci  # CHANGED: charts, prediction, sensitivity are new
 from epadata.db import Session
-from epadata.db.models import Dataset, TraciFactor
+from epadata.db.models import Dataset, PredictionModel, TraciFactor
 from epadata.routes.utils import table_download
 
 bp = Blueprint("analysis", __name__, url_prefix="/analysis")
@@ -328,3 +331,294 @@ def impact():
         records=len(df), short_ton_kg=traci.SHORT_TON_KG,
         dl=lambda fmt="csv": _download_url(download=1, **({"format": "xlsx"} if fmt == "xlsx" else {})),
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Charts (Plotly). The figure is built on the server (charts.py) and drawn by the page.
+# ---------------------------------------------------------------------------------------------
+@bp.get("/charts")
+def charts_page():
+    f = dataset_builder.Filters.from_args(request.args)
+    info = dict(summary_stats.variable_info())
+    chart = _choice("chart", charts.CHART_TYPES, "line")
+    with Session() as session:
+        df = dataset_builder.build_analysis_table(session, f)
+        factors = traci.load_factors(session)
+        if len(df) and len(factors):  # add the TRACI impact columns so they can be charted too
+            df, impact_info = traci.calculate_impacts(df, factors)
+            for category, item in impact_info.items():
+                info[item["column"]] = (f"{category} impact (TRACI)", item["unit"])
+                info[item["intensity_column"]] = (f"{category} impact per MWh (TRACI)", f"{item['unit']}/MWh")
+        group_choices = {"none": "No grouping", **summary_stats.GROUP_DIMENSIONS}
+        group_by = _choice("group_by", group_choices, "none" if chart in ("line", "scatter") else "state")
+        if chart in ("bar", "box") and group_by == "none":
+            group_by = "state"
+        numeric = {k: v for k, v in info.items() if k in df.columns} if len(df) else info
+        variable = _choice("variable", numeric, "co2_mass")
+        p = {
+            "variable": variable, "group_by": group_by,
+            "aggregate": _choice("aggregate", ("sum", "mean", "median"), "sum"),
+            "direction": _choice("direction", ("top", "bottom"), "top"),
+            "n": min(max(request.args.get("n", 10, type=int), 1), 50),
+            "x_var": _choice("x_var", numeric, "gross_load"), "y_var": _choice("y_var", numeric, "co2_mass"),
+            "log": request.args.get("log") == "1", "log_x": request.args.get("log_x") == "1",
+            "log_y": request.args.get("log_y") == "1",
+            "method": _choice("method", ("spearman", "pearson"), "spearman"),
+        }
+        result = charts.build(chart, df, numeric, p)
+        if request.args.get("download") == "data":
+            meta = dataset_builder.export_metadata(
+                session, f, df, url=url_for("analysis.charts_page", _external=True, **request.args.to_dict()))
+            meta["Chart"] = charts.CHART_TYPES[chart]
+            meta["Chart choices"] = ", ".join(f"{k}={v}" for k, v in p.items())
+            for i, note in enumerate(result["notes"], start=1):
+                meta[f"Chart note {i}"] = note
+            return table_download(result["table"], f"epadata-chart-{chart}", metadata=meta)
+        dataset_choices = _dataset_choices(session)
+
+    table = result["table"]
+    shown = table.head(100)
+    return render_template(
+        "analysis_charts.html", **_common_context(f, dataset_choices), active="charts",
+        chart=chart, chart_types=charts.CHART_TYPES, p=p, group_choices=group_choices,
+        variables=[(k, v[0], v[1]) for k, v in numeric.items()], records=len(df),
+        spec=result["spec"], notes=result["notes"], empty=result["empty"],
+        data_columns=[str(c) for c in shown.columns],
+        data_rows=_table(shown, index=False)[1] if len(shown) else [], data_total=len(table),
+        dl=lambda fmt="csv": _download_url(download="data", **({"format": "xlsx"} if fmt == "xlsx" else {})),
+        file_name=f"epadata-{chart}",
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# Prediction (prediction.py): train on earlier years, validate on a later one, test on the latest
+# ---------------------------------------------------------------------------------------------
+def _experiment_rows(session, experiment):
+    rows = session.scalars(select(PredictionModel).where(PredictionModel.experiment == experiment)
+                           .order_by(PredictionModel.id)).all()
+    if not rows:
+        abort(404)
+    return rows
+
+
+@bp.route("/predict", methods=["GET", "POST"])
+def predict_page():
+    source = request.form if request.method == "POST" else request.args
+    f = dataset_builder.Filters.from_args(source)
+    validation_years = min(max(source.get("validation_years", 1, type=int), 1), 5)
+    test_years = min(max(source.get("test_years", 1, type=int), 1), 5)
+    error = None
+    with Session() as session:
+        if request.method == "POST":
+            if f.errors:
+                error = " ".join(f.errors)
+            else:
+                try:
+                    df = dataset_builder.build_analysis_table(session, f)
+                    run = prediction.run_experiment(df, validation_years, test_years)
+                    experiment = prediction.save_experiment(session, run, dataset_builder.describe_filters(f))
+                    return redirect(url_for("analysis.predict_results", experiment=experiment))
+                except ValueError as e:  # not enough data, not enough years ...
+                    error = str(e)
+                except Exception as e:  # never show internals to the user
+                    error = f"Training failed ({type(e).__name__})."
+        past = prediction.experiments(session)
+        dataset_choices = _dataset_choices(session)
+    return render_template(
+        "analysis_predict.html", **_common_context(f, dataset_choices), active="predict", error=error,
+        validation_years=validation_years, test_years=test_years, past=past, model_names=prediction.MODEL_NAMES,
+        features=prediction.NUMERIC_FEATURES, categorical=prediction.CATEGORICAL_FEATURES,
+    )
+
+
+@bp.get("/predict/<experiment>")
+def predict_results(experiment):
+    with Session() as session:
+        rows = _experiment_rows(session, experiment)
+        predictions = prediction.load_predictions(experiment)
+        specs = prediction.charts_for(rows, predictions)
+        ranking = prediction.model_ranking_table(
+            [{"name": r.name, "kind": r.kind, "metrics": r.metrics} for r in rows])
+        selected = next((r for r in rows if r.selected), None)
+        first = rows[0]
+        detail = [{"id": r.id, "name": r.name, "kind": r.kind, "selected": r.selected, "params": r.params,
+                   "file": r.file_name, "features": r.features} for r in rows]
+        notes = _prediction_notes(rows)
+        context = dict(
+            experiment=experiment, created=first.created_at, train=first.train_period,
+            validation=first.validation_period, test=first.test_period, counts=first.row_counts,
+            filters=first.filters, software=first.software, specs=specs, detail=detail, notes=notes,
+            selected_name=selected.name if selected else None, selected_id=selected.id if selected else None,
+            table_columns=list(ranking.columns),
+            table_rows=_table(ranking, index=False)[1],
+        )
+    return render_template("analysis_predict_results.html", active="predict", **context)
+
+
+def _prediction_notes(rows):
+    """Plain-language reading of the stored metrics (same rule as at training time)."""
+    notes = []
+    persistence = next((r for r in rows if r.name.startswith("Persistence")), None)
+    best = next((r for r in rows if r.selected), None)
+    if best and persistence:
+        b, p = best.metrics["test"]["mae"], persistence.metrics["test"]["mae"]
+        if b is not None and p is not None:
+            if b >= p:
+                notes.append(f"On the test period, '{best.name}' did NOT beat the persistence baseline (next year = this "
+                             "year). That is a real result: CO2 changes slowly from one year to the next, so a model has to "
+                             "learn something beyond 'about the same as this year'.")
+            else:
+                notes.append(f"On the test period, '{best.name}' has a lower error than the persistence baseline "
+                             f"({b:,.0f} vs {p:,.0f} short tons on average).")
+    return notes
+
+
+@bp.get("/predict/<experiment>/download")
+def predict_download(experiment):
+    what = request.args.get("what", "metrics")
+    with Session() as session:
+        rows = _experiment_rows(session, experiment)
+        meta = prediction.export_metadata(rows, rows[0].filters)
+        if what == "predictions":
+            table = prediction.load_predictions(experiment)
+            if table.empty:
+                abort(404)
+            meta["Contents"] = "Actual and predicted next-year CO2 (short tons) for the validation and test periods"
+            return table_download(table, f"epadata-predictions-{experiment}", metadata=meta)
+        ranking = prediction.model_ranking_table(
+            [{"name": r.name, "kind": r.kind, "metrics": r.metrics} for r in rows])
+        meta["Contents"] = "Model evaluation: MAE, RMSE, R squared and MAPE for the training, validation and test periods"
+        return table_download(ranking, f"epadata-model-evaluation-{experiment}", metadata=meta)
+
+
+# ---------------------------------------------------------------------------------------------
+# Sensitivity and scenario analysis (sensitivity.py) of a saved prediction model
+# ---------------------------------------------------------------------------------------------
+def _number(name, default, errors):
+    """A float from the URL. Blank gives `default`; text that is not a number adds an error and gives `default`."""
+    text = (request.args.get(name) or "").strip()
+    if not text:
+        return default
+    try:
+        value = float(text.replace(",", ""))
+        if not math.isfinite(value):
+            raise ValueError
+        return value
+    except ValueError:
+        errors.append(f"'{text}' is not a number (in {name.replace('_', ' ')}); the default was used.")
+        return default
+
+
+@bp.get("/sensitivity")
+def sensitivity_page():
+    f = dataset_builder.Filters.from_args(request.args)
+    errors = list(f.errors)
+    with Session() as session:
+        models = session.scalars(select(PredictionModel).where(PredictionModel.kind == "model")
+                                 .order_by(PredictionModel.created_at.desc(), PredictionModel.id)).all()
+        dataset_choices = _dataset_choices(session)
+        context = dict(_common_context(f, dataset_choices), active="sensitivity", models=[], error=None,
+                       variables=prediction.NUMERIC_FEATURES, categorical=prediction.CATEGORICAL_FEATURES)
+        if not models:
+            return render_template("analysis_sensitivity.html", **context)
+        # which model: the one asked for, else the best model of the newest experiment
+        newest = models[0].experiment
+        default = next((m for m in models if m.experiment == newest and m.selected), models[0])
+        chosen = next((m for m in models if str(m.id) == request.args.get("model")), default)
+        context["models"] = [(m.id, f"{m.name}  |  run {m.experiment}, {m.created_at:%Y-%m-%d %H:%M}, test {m.test_period}"
+                                    f"{'  (best on validation)' if m.selected else ''}") for m in models]
+        context["model_id"] = chosen.id
+        model = prediction.load_model(chosen)
+        if model is None:
+            context["error"] = "The saved model file is missing (epadata/data/models). Train the models again on the Prediction tab."
+            return render_template("analysis_sensitivity.html", **context)
+
+        # which unit: the one asked for, else the largest emitter in the (filtered) list
+        units = sensitivity.unit_choices(dataset_builder.build_analysis_table(session, f))
+        unit_text = request.args.get("unit") or (units[0][0] if units else "")
+        context["units"] = units
+        context["unit_value"] = unit_text
+        parsed = sensitivity.parse_unit(unit_text)
+        if parsed is None:
+            context["error"] = "There are no units to use as a baseline. Load data and check the filters."
+            return render_template("analysis_sensitivity.html", **context)
+        one = dataset_builder.build_analysis_table(
+            session, dataset_builder.Filters(facility_ids=[parsed[0]], unit_ids=[parsed[1]]))
+        base = sensitivity.baseline_row(one, parsed)
+        if base is None:
+            context["error"] = "That unit and year were not found in the data."
+            return render_template("analysis_sensitivity.html", **context)
+        unit_label = next((label for value, label in units if value == unit_text),
+                          f"{base.at[0, 'facility_name']} (unit {parsed[1]}), {parsed[2]}")
+
+        # ---- one variable at a time ----
+        variable = _choice("variable", prediction.NUMERIC_FEATURES, "gross_load")
+        mode = _choice("mode", (sensitivity.PERCENT, sensitivity.ABSOLUTE), sensitivity.PERCENT)
+        if mode == sensitivity.PERCENT:
+            low, high, step = (_number("low_pct", -50.0, errors), _number("high_pct", 50.0, errors),
+                               _number("step_pct", 10.0, errors))
+        else:
+            low, high, step = _number("min_value", None, errors), _number("max_value", None, errors), _number("step_value", None, errors)
+        baseline_value = base.at[0, variable]
+        grid, grid_error = sensitivity.make_grid(baseline_value, mode, low, high, step)
+        ranges = chosen.training_ranges
+        curve = curve_spec = None
+        baseline_prediction = float(sensitivity.predict(model, base)[0])
+        if grid_error:
+            errors.append(grid_error)
+        else:
+            curve, baseline_prediction = sensitivity.one_at_a_time(model, base, variable, grid, ranges)
+            curve_spec = sensitivity.curve_chart(curve, variable, float(baseline_value), baseline_prediction, ranges)
+
+        # ---- scenarios ----
+        load_pct = _number("load_pct", 10.0, errors)
+        heat_pct = _number("heat_pct", -5.0, errors)
+        known_fuels = ranges["categories"].get("primary_fuel", [])
+        fuel = request.args.get("fuel", "")
+        fuel = fuel if fuel in known_fuels else ""
+        controls = {k: _choice(k, ("", "yes", "no"), "") for k in ("so2_control", "nox_control", "pm_control")}
+        scenarios = sensitivity.build_scenarios(base, load_pct, heat_pct, fuel or None, controls)
+        scen_table, scen_base = sensitivity.compare_scenarios(model, scenarios, ranges)
+        scen_spec = sensitivity.scenario_chart(scen_table, scen_base)
+
+        # ---- downloads ----
+        what = request.args.get("download")
+        if what in ("curve", "scenarios"):
+            if what == "curve" and curve is None:
+                abort(400)
+            extra = {"Varied input": prediction.NUMERIC_FEATURES[variable][0]} if what == "curve" else {
+                "Scenario settings": f"gross load {load_pct:+g}%, heat input {heat_pct:+g}%, fuel {fuel or 'unchanged'}, "
+                                     f"controls {controls}"}
+            if what == "curve":
+                extra["Range"] = (f"{low:g} to {high:g} % of baseline, step {step:g} %" if mode == sensitivity.PERCENT
+                                  else f"{low:g} to {high:g}, step {step:g}")
+            meta = sensitivity.export_metadata(chosen, base, unit_label,
+                                               "One-variable-at-a-time sensitivity" if what == "curve" else "Scenario comparison", extra)
+            return table_download(curve if what == "curve" else scen_table, f"epadata-{what}-{chosen.id}", metadata=meta)
+
+        inputs = []
+        for key, (label, unit) in prediction.NUMERIC_FEATURES.items():
+            value = base.at[0, key]
+            inputs.append((label, "missing (filled with the training median)" if pd.isna(value) else f"{_fmt(float(value))} {unit}"))
+        for key, label in prediction.CATEGORICAL_FEATURES.items():
+            inputs.append((label, str(base.at[0, key])))
+        show = curve.drop(columns="Is the baseline value").copy() if curve is not None else None
+        if show is not None:
+            show.insert(0, "Baseline", ["baseline" if v == "yes" else "" for v in curve["Is the baseline value"]])
+        context.update(
+            errors=errors, unit_label=unit_label, baseline_prediction=_fmt(baseline_prediction), inputs=inputs,
+            variable=variable, mode=mode, low=low, high=high, step=step,
+            min_value=request.args.get("min_value", ""), max_value=request.args.get("max_value", ""),
+            step_value=request.args.get("step_value", ""),
+            low_pct=request.args.get("low_pct", "-50"), high_pct=request.args.get("high_pct", "50"),
+            step_pct=request.args.get("step_pct", "10"),
+            curve_spec=curve_spec, curve_columns=_table(show, index=False)[0] if show is not None else [],
+            curve_rows=_table(show, index=False)[1] if show is not None else [],
+            scen_spec=scen_spec, scen_columns=_table(scen_table, index=False)[0], scen_rows=_table(scen_table, index=False)[1],
+            load_pct=request.args.get("load_pct", "10"), heat_pct=request.args.get("heat_pct", "-5"),
+            fuel=fuel, fuels=known_fuels, controls=controls, model_name=chosen.name,
+            train=chosen.train_period, validation=chosen.validation_period, test=chosen.test_period,
+            outside=int((curve["Inside the training range"] == "NO").sum()) if curve is not None else 0,
+            dl=lambda which, fmt="csv": _download_url(download=which, **({"format": "xlsx"} if fmt == "xlsx" else {})),
+        )
+    return render_template("analysis_sensitivity.html", **context)

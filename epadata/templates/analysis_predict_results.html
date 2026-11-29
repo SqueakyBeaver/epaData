@@ -1,0 +1,137 @@
+{# NEW (Phase 2): the results of one prediction experiment. Saved in the database, so it can be reopened later. #}
+{% extends "base.html" %}
+{% block title %}Prediction results{% endblock %}
+{% block head %}
+    <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+{% endblock %}
+{% block header %}
+    <div class="w-100">
+        <h1 class="mb-1">Prediction results</h1>
+        <p class="text-body-secondary mb-0">Next year's CO2 per unit. Run <code>{{ experiment }}</code>, trained {{ created.strftime('%Y-%m-%d %H:%M') }}.</p>
+    </div>
+{% endblock %}
+{% block content %}
+    {% include "fragments/analysis_tabs.html" %}
+
+    <section class="card shadow-sm mb-3">
+        <div class="card-body">
+            <h2 class="h5">The split (by year being predicted)</h2>
+            <div class="table-responsive">
+                <table class="table table-sm mb-2">
+                    <thead><tr><th>Period</th><th>Years</th><th class="text-end">Unit-years</th><th>Used for</th></tr></thead>
+                    <tbody>
+                        <tr><td>Training</td><td>{{ train }}</td><td class="text-end">{{ '{:,}'.format(counts.train) }}</td><td>Fitting the models</td></tr>
+                        <tr><td>Validation</td><td>{{ validation }}</td><td class="text-end">{{ '{:,}'.format(counts.validation) }}</td><td>Choosing the best model</td></tr>
+                        <tr><td>Test</td><td>{{ test }}</td><td class="text-end">{{ '{:,}'.format(counts.test) }}</td><td>The final score (looked at once)</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="small text-body-secondary mb-0">
+                Data: {% for label, value in filters.items() %}{{ label }}: {{ value }}{% if not loop.last %} &middot; {% endif %}{% endfor %}
+            </p>
+        </div>
+    </section>
+
+    <section class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h2 class="h5 mb-0">Model comparison</h2>
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('analysis.predict_download', experiment=experiment, what='metrics') }}">Evaluation (CSV)</a>
+                    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('analysis.predict_download', experiment=experiment, what='metrics', format='xlsx') }}">Evaluation (Excel)</a>
+                    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('analysis.predict_download', experiment=experiment, what='predictions') }}">Predictions (CSV)</a>
+                    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('analysis.predict_download', experiment=experiment, what='predictions', format='xlsx') }}">Predictions (Excel)</a>
+                </div>
+            </div>
+            {% if selected_name %}
+                <div class="alert alert-success py-2">Best model on the validation period: <strong>{{ selected_name }}</strong>.</div>
+            {% endif %}
+            {% for note in notes %}<p class="mb-2">{{ note }}</p>{% endfor %}
+            {% if selected_id %}
+                <p class="mb-2"><a class="btn btn-outline-success btn-sm" href="{{ url_for('analysis.sensitivity_page', model=selected_id) }}">Run sensitivity and scenario analysis with this model</a></p>
+            {% endif %}
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle mb-2">
+                    <thead><tr>{% for c in table_columns %}<th {% if loop.index > 2 %}class="text-end"{% endif %}>{{ c }}</th>{% endfor %}</tr></thead>
+                    <tbody>
+                        {% for row in table_rows %}
+                            <tr {% if row[0] == selected_name and row[2] != 'train' %}class="table-success"{% endif %}>
+                                {% for cell in row %}<td {% if loop.index > 2 %}class="text-end"{% endif %}>{{ cell }}</td>{% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <details class="small">
+                <summary class="fw-semibold">How to read these scores</summary>
+                <ul class="mt-2 mb-0">
+                    <li><strong>MAE</strong> (mean absolute error): on average, how many short tons the prediction is off by. Lower is better.</li>
+                    <li><strong>RMSE</strong>: like MAE, but big misses count more. If it is far above MAE, a few units are way off.</li>
+                    <li><strong>R squared</strong>: 1 is perfect, 0 is no better than guessing the average, and below 0 is worse than that.</li>
+                    <li><strong>MAPE</strong>: the average miss as a percent of the real value. It can look huge because small units have small values to divide by,
+                        so read it next to MAE. Units with a real value of 0 are left out.</li>
+                    <li>The <strong>training</strong> rows show how well a model fits data it has already seen. A big gap between training and
+                        test scores means it memorized the past instead of learning a pattern.</li>
+                </ul>
+            </details>
+        </div>
+    </section>
+
+    {% if specs.mae %}
+        <section class="card shadow-sm mb-3">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <h2 class="h5 mb-0">Error of each model</h2>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-save-for="chart-mae" data-format="png">Save image (PNG)</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-save-for="chart-mae" data-format="svg">Save image (SVG)</button>
+                    </div>
+                </div>
+                <div id="chart-mae" class="plotly-chart" role="img" aria-label="Mean absolute error of each model on the validation and test periods"
+                     data-file="epadata-model-error-{{ experiment }}" data-spec='{{ specs.mae|tojson }}'></div>
+                <p class="small text-body-secondary mb-0">Shorter bars are better. A model only counts if it beats the baselines on the test years.</p>
+            </div>
+        </section>
+    {% endif %}
+    {% if specs.scatter %}
+        <section class="card shadow-sm mb-3">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <h2 class="h5 mb-0">Predicted against actual ({{ selected_name }}, test period)</h2>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-save-for="chart-scatter" data-format="png">Save image (PNG)</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-save-for="chart-scatter" data-format="svg">Save image (SVG)</button>
+                    </div>
+                </div>
+                <div id="chart-scatter" class="plotly-chart" role="img" aria-label="Predicted against actual CO2 for the test period"
+                     data-file="epadata-predicted-vs-actual-{{ experiment }}" data-spec='{{ specs.scatter|tojson }}'></div>
+                <p class="small text-body-secondary mb-0">Each dot is one unit. Dots on the dashed line were predicted exactly, dots above it were too high and dots below it were too low. Units with zero CO2 can't be shown on a log scale.</p>
+            </div>
+        </section>
+    {% endif %}
+
+    <section class="card shadow-sm mb-3">
+        <div class="card-body">
+            <h2 class="h5">Models and settings</h2>
+            {% for d in detail %}
+                <details class="mb-2">
+                    <summary class="fw-semibold">{{ d.name }}{% if d.selected %} <span class="badge text-bg-success">best on validation</span>{% endif %}
+                        <span class="text-body-secondary fw-normal">({{ d.kind }})</span></summary>
+                    <dl class="row small mt-2 mb-0">
+                        <dt class="col-sm-3">Features</dt>
+                        <dd class="col-sm-9">{{ d.features|join(', ') if d.features else 'none (a fixed rule)' }}</dd>
+                        {% for key, value in d.params.items() %}
+                            <dt class="col-sm-3">{{ key|replace('_', ' ') }}</dt><dd class="col-sm-9">{{ value }}</dd>
+                        {% endfor %}
+                        {% if d.file %}<dt class="col-sm-3">Saved model file</dt><dd class="col-sm-9"><code>epadata/data/models/{{ d.file }}</code></dd>{% endif %}
+                    </dl>
+                </details>
+            {% endfor %}
+            <p class="small text-body-secondary mb-0">Software: {{ software }}.</p>
+        </div>
+    </section>
+    <p class="small text-body-secondary">These models pick up patterns in reported emissions. They don't show that any input causes a change in emissions.</p>
+{% endblock %}
+{% block scripts %}
+    {% include "fragments/plotly_boot.html" %}
+{% endblock %}

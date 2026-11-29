@@ -1,0 +1,96 @@
+{# NEW (Phase 2): train and compare prediction models. The work is done by prediction.py. #}
+{% extends "base.html" %}
+{% block title %}Prediction{% endblock %}
+{% block header %}
+    <div class="w-100">
+        <h1 class="mb-1">Prediction</h1>
+        <p class="text-body-secondary mb-0">Can we predict a unit's CO2 for next year from what it reported this year?</p>
+    </div>
+{% endblock %}
+{% block content %}
+    {% include "fragments/analysis_tabs.html" %}
+
+    <section class="card shadow-sm mb-3">
+        <div class="card-body">
+            <h2 class="h5">What this does</h2>
+            <p class="mb-2">
+                For every unit with CO2 reported in two years in a row, the <strong>target</strong> is its CO2 in the
+                later year. The model only gets what was known at the end of the earlier year:
+                {% for key, (label, unit) in features.items() %}{{ label|lower }}{% if not loop.last %}, {% endif %}{% endfor %};
+                and {% for key, label in categorical.items() %}{{ label|lower }}{% if not loop.last %}, {% endif %}{% endfor %}.
+            </p>
+            <ul class="mb-2">
+                <li><strong>The data is split by time.</strong> Older years train the models, a later year picks the best one,
+                    and the newest year is the final test. A random split would let a model peek at the future of the same units.</li>
+                <li><strong>No leakage.</strong> Nothing from the year being predicted is used as an input. Ratios like CO2
+                    intensity are left out because they use that year's numbers.</li>
+                <li><strong>Two simple baselines</strong> (always guess the median, or next year = this year) are the bar to beat.
+                    <strong>Three models</strong> compete against them: Ridge regression, a decision tree and a random forest.</li>
+            </ul>
+            <p class="small text-body-secondary mb-0">Training takes a few seconds to a minute. Each model is saved with its settings, years and scores.</p>
+        </div>
+    </section>
+
+    <section class="card shadow-sm">
+        <div class="card-body">
+            <form method="post" action="{{ url_for('analysis.predict_page') }}" class="row g-3" id="train-form">
+                <div class="col-12"><h2 class="h5 mb-0">Choose the data</h2>
+                    <p class="small text-body-secondary mb-0">The same filters as the other analysis pages decide which units and years go in.</p></div>
+                {% include "fragments/analysis_filters.html" %}
+                <div class="col-12"><hr class="my-1" /></div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label" for="validation_years">Validation years</label>
+                    <input class="form-control" id="validation_years" name="validation_years" type="number" min="1" max="5" value="{{ validation_years }}" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label" for="test_years">Test years</label>
+                    <input class="form-control" id="test_years" name="test_years" type="number" min="1" max="5" value="{{ test_years }}" />
+                </div>
+                <div class="col-md-6 small text-body-secondary align-self-end">
+                    The newest years are the test, the ones before are validation, and everything earlier is training.
+                    The years counted are the years being predicted.
+                </div>
+                {% if error %}<div class="col-12"><div class="alert alert-warning mb-0">{{ error }}</div></div>{% endif %}
+                {% if f.errors %}<div class="col-12"><div class="alert alert-warning mb-0">{% for e in f.errors %}<div>{{ e }}</div>{% endfor %}</div></div>{% endif %}
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary" id="train-button">Train and compare models</button>
+                    <span class="ms-2 d-none text-body-secondary" id="train-working">
+                        <span class="spinner-border spinner-border-sm text-success" role="status"></span> Training, please wait...
+                    </span>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    {% if past %}
+        <section class="card shadow-sm mt-3">
+            <div class="card-body">
+                <h2 class="h5">Earlier experiments</h2>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th>Run</th><th>Trained</th><th>Train / validation / test years</th><th>Best on validation</th><th></th></tr></thead>
+                        <tbody>
+                            {% for e in past %}
+                                <tr>
+                                    <td><code>{{ e.experiment }}</code></td>
+                                    <td>{{ e.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                    <td>{{ e.train }} / {{ e.validation }} / {{ e.test }}</td>
+                                    <td>{{ e.selected or '' }}</td>
+                                    <td class="text-end"><a class="btn btn-outline-primary btn-sm" href="{{ url_for('analysis.predict_results', experiment=e.experiment) }}">Open</a></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    {% endif %}
+{% endblock %}
+{% block scripts %}
+    <script>
+        document.getElementById('train-form').addEventListener('submit', function () {
+            document.getElementById('train-button').disabled = true;
+            document.getElementById('train-working').classList.remove('d-none');
+        });
+    </script>
+{% endblock %}

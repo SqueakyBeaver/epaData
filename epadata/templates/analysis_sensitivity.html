@@ -1,0 +1,226 @@
+{# NEW (Phase 2) [row highlight uses the 'Is the baseline value' column]: sensitivity and scenario analysis of a saved prediction model (done by sensitivity.py). #}
+{% extends "base.html" %}
+{% block title %}Sensitivity{% endblock %}
+{% block head %}
+    <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+{% endblock %}
+{% block header %}
+    <div class="w-100">
+        <h1 class="mb-1">Sensitivity and scenarios</h1>
+        <p class="text-body-secondary mb-0">How does a trained model's prediction change when its inputs change?</p>
+    </div>
+{% endblock %}
+{% block content %}
+    {% include "fragments/analysis_tabs.html" %}
+
+    {% if not models %}
+        <div class="alert alert-info">
+            There is no trained model yet. Train one first on the <a href="{{ url_for('analysis.predict_page') }}">Prediction</a> tab,
+            then come back here.
+        </div>
+    {% else %}
+        <section class="card shadow-sm mb-3">
+            <div class="card-body">
+                <p class="mb-2">
+                    Pick a trained model and a <strong>baseline unit</strong> (one unit in one year, as reported).
+                    The page changes one input at a time and shows what the model predicts for next year's CO2 (the curve).
+                    It also runs a few named scenarios. Everything else stays at the reported values.
+                </p>
+                <p class="small text-body-secondary mb-0">
+                    This shows how the <strong>model</strong> reacts. It doesn't prove that changing a real plant's gross load or fuel
+                    would change its real emissions. A model is only reliable for inputs like the ones it was trained on, so anything
+                    outside that range is flagged.
+                </p>
+            </div>
+        </section>
+
+        <section class="card shadow-sm mb-3">
+            <div class="card-body">
+                <form method="get" action="{{ url_for('analysis.sensitivity_page') }}" class="row g-3" id="sens-form">
+                    <div class="col-12"><h2 class="h5 mb-0">1. Model and baseline unit</h2></div>
+                    <div class="col-12">
+                        <label class="form-label" for="model">Trained model</label>
+                        <select class="form-select" id="model" name="model">
+                            {% for id, label in models %}<option value="{{ id }}" {% if id == model_id %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="unit">Baseline unit (newest year of each unit, largest CO2 first)</label>
+                        <select class="form-select" id="unit" name="unit">
+                            {% for value, label in units %}<option value="{{ value }}" {% if value == unit_value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                            {% if unit_value and unit_value not in (units|map(attribute=0)|list) %}<option value="{{ unit_value }}" selected>{{ unit_value }}</option>{% endif %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <details>
+                            <summary class="fw-semibold">Narrow the list of baseline units with filters (optional)</summary>
+                            <div class="row g-3 mt-1">{% include "fragments/analysis_filters.html" %}</div>
+                            <p class="small text-body-secondary mt-2 mb-0">Change a filter and press "Run" to refresh the list of units above.</p>
+                        </details>
+                    </div>
+
+                    <div class="col-12"><hr class="my-1" /><h2 class="h5 mb-0">2. One variable at a time</h2></div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="variable">Input to vary</label>
+                        <select class="form-select" id="variable" name="variable">
+                            {% for key, (label, unit) in variables.items() %}<option value="{{ key }}" {% if key == variable %}selected{% endif %}>{{ label }} ({{ unit }})</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="mode">Range given as</label>
+                        <select class="form-select" id="mode" name="mode">
+                            <option value="percent" {% if mode == 'percent' %}selected{% endif %}>percent change from the baseline</option>
+                            <option value="absolute" {% if mode == 'absolute' %}selected{% endif %}>absolute values</option>
+                        </select>
+                    </div>
+                    <div class="col-4 col-md-1" data-mode="percent"><label class="form-label" for="low_pct">From %</label>
+                        <input class="form-control" id="low_pct" name="low_pct" value="{{ low_pct }}" /></div>
+                    <div class="col-4 col-md-1" data-mode="percent"><label class="form-label" for="high_pct">To %</label>
+                        <input class="form-control" id="high_pct" name="high_pct" value="{{ high_pct }}" /></div>
+                    <div class="col-4 col-md-1" data-mode="percent"><label class="form-label" for="step_pct">Step %</label>
+                        <input class="form-control" id="step_pct" name="step_pct" value="{{ step_pct }}" /></div>
+                    <div class="col-4 col-md-1 d-none" data-mode="absolute"><label class="form-label" for="min_value">Minimum</label>
+                        <input class="form-control" id="min_value" name="min_value" value="{{ min_value }}" /></div>
+                    <div class="col-4 col-md-1 d-none" data-mode="absolute"><label class="form-label" for="max_value">Maximum</label>
+                        <input class="form-control" id="max_value" name="max_value" value="{{ max_value }}" /></div>
+                    <div class="col-4 col-md-1 d-none" data-mode="absolute"><label class="form-label" for="step_value">Step</label>
+                        <input class="form-control" id="step_value" name="step_value" value="{{ step_value }}" /></div>
+
+                    <div class="col-12"><hr class="my-1" /><h2 class="h5 mb-0">3. Scenarios</h2>
+                        <p class="small text-body-secondary mb-0">The baseline, each change below, and a combined high-efficiency case (the load and heat input changes together). Leave fuel and controls on "no change" to skip them.</p></div>
+                    <div class="col-6 col-md-2"><label class="form-label" for="load_pct">Gross load change %</label>
+                        <input class="form-control" id="load_pct" name="load_pct" value="{{ load_pct }}" /></div>
+                    <div class="col-6 col-md-2"><label class="form-label" for="heat_pct">Heat input change %</label>
+                        <input class="form-control" id="heat_pct" name="heat_pct" value="{{ heat_pct }}" /></div>
+                    <div class="col-md-2">
+                        <label class="form-label" for="fuel">Change fuel to</label>
+                        <select class="form-select" id="fuel" name="fuel">
+                            <option value="">no change</option>
+                            {% for fuel_name in fuels %}<option value="{{ fuel_name }}" {% if fuel_name == fuel %}selected{% endif %}>{{ fuel_name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    {% for key, label in categorical.items() if key.endswith('_control') %}
+                        <div class="col-6 col-md-2">
+                            <label class="form-label" for="{{ key }}">{{ label }}</label>
+                            <select class="form-select" id="{{ key }}" name="{{ key }}">
+                                <option value="">no change</option>
+                                <option value="yes" {% if controls[key] == 'yes' %}selected{% endif %}>set to yes</option>
+                                <option value="no" {% if controls[key] == 'no' %}selected{% endif %}>set to no</option>
+                            </select>
+                        </div>
+                    {% endfor %}
+                    <div class="col-12"><button type="submit" class="btn btn-primary">Run analysis</button></div>
+                </form>
+            </div>
+        </section>
+
+        {% if error %}
+            <div class="alert alert-warning">{{ error }}</div>
+        {% else %}
+            {% for e in errors %}<div class="alert alert-warning py-2">{{ e }}</div>{% endfor %}
+
+            <section class="card shadow-sm mb-3">
+                <div class="card-body">
+                    <h2 class="h5">The baseline</h2>
+                    <p class="mb-2"><strong>{{ unit_label }}</strong></p>
+                    <p class="mb-2">Model: {{ model_name }} (trained on target years {{ train }}). The model predicts
+                        <strong>{{ baseline_prediction }} short tons</strong> of CO2 for the year after the baseline year.</p>
+                    <details>
+                        <summary class="fw-semibold">The model's inputs for this unit</summary>
+                        <dl class="row small mt-2 mb-0">
+                            {% for label, value in inputs %}<dt class="col-sm-4">{{ label }}</dt><dd class="col-sm-8">{{ value }}</dd>{% endfor %}
+                        </dl>
+                    </details>
+                </div>
+            </section>
+
+            {% if curve_spec %}
+                <section class="card shadow-sm mb-3">
+                    <div class="card-body">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <h2 class="h5 mb-0">Sensitivity curve: {{ variables[variable][0] }}</h2>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-save-for="chart-curve" data-format="png">Save image (PNG)</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-save-for="chart-curve" data-format="svg">Save image (SVG)</button>
+                                <a class="btn btn-outline-primary btn-sm" href="{{ dl('curve') }}">Data (CSV)</a>
+                                <a class="btn btn-outline-primary btn-sm" href="{{ dl('curve', 'xlsx') }}">Data (Excel)</a>
+                            </div>
+                        </div>
+                        <div id="chart-curve" class="plotly-chart" role="img" aria-label="Predicted CO2 as {{ variables[variable][0] }} changes"
+                             data-file="epadata-sensitivity-curve" data-spec='{{ curve_spec|tojson }}'></div>
+                        <p class="small text-body-secondary mb-1">
+                            The star is the baseline and the dashed lines cross at its input and prediction.
+                            {% if outside %}<strong>{{ outside }} of the points are outside the range the model was trained on</strong>
+                            (shaded area, orange diamonds). Don't trust the model there.{% endif %}
+                        </p>
+                        <p class="small text-body-secondary mb-2">
+                            A flat curve means the model hardly uses that input. Tree models also come out flat or stepped because they
+                            split the data into groups instead of drawing a smooth line. Everything else is held fixed, including this year's CO2,
+                            so changing one input alone can be an unrealistic combination (more gross load with the same heat input, for example).
+                        </p>
+                        <details>
+                            <summary class="fw-semibold">Show the numbers</summary>
+                            <div class="table-responsive mt-2" style="max-height: 24rem;">
+                                <table class="table table-sm table-striped mb-0">
+                                    <thead><tr>{% for c in curve_columns %}<th {% if loop.index > 1 %}class="text-end"{% endif %}>{{ c }}</th>{% endfor %}</tr></thead>
+                                    <tbody>
+                                        {% for row in curve_rows %}
+                                            <tr {% if row[4] == 'yes' %}class="table-success"{% endif %}>{% for cell in row %}<td {% if loop.index > 1 %}class="text-end"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </details>
+                    </div>
+                </section>
+            {% endif %}
+
+            <section class="card shadow-sm mb-3">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h2 class="h5 mb-0">Scenario comparison</h2>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-save-for="chart-scenarios" data-format="png">Save image (PNG)</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-save-for="chart-scenarios" data-format="svg">Save image (SVG)</button>
+                            <a class="btn btn-outline-primary btn-sm" href="{{ dl('scenarios') }}">Data (CSV)</a>
+                            <a class="btn btn-outline-primary btn-sm" href="{{ dl('scenarios', 'xlsx') }}">Data (Excel)</a>
+                        </div>
+                    </div>
+                    <div id="chart-scenarios" class="plotly-chart" role="img" aria-label="Predicted CO2 for the baseline and each scenario"
+                         data-file="epadata-scenarios" data-spec='{{ scen_spec|tojson }}'></div>
+                    <p class="small text-body-secondary mb-2">
+                        Grey is the baseline and blue are the scenarios. An orange outline means the scenario uses an input outside the training data.
+                        Percent change = (scenario - baseline) / baseline x 100.
+                    </p>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped align-middle mb-0">
+                            <thead><tr>{% for c in scen_columns %}<th {% if loop.index > 2 and loop.index < 6 %}class="text-end"{% endif %}>{{ c }}</th>{% endfor %}</tr></thead>
+                            <tbody>
+                                {% for row in scen_rows %}
+                                    <tr>{% for cell in row %}<td {% if loop.index > 2 and loop.index < 6 %}class="text-end"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        {% endif %}
+    {% endif %}
+{% endblock %}
+{% block scripts %}
+    {% include "fragments/plotly_boot.html" %}
+    <script>
+        // show the percent fields or the absolute fields, depending on the chosen range type
+        (function () {
+            const select = document.getElementById('mode');
+            if (!select) { return; }
+            function update() {
+                document.querySelectorAll('[data-mode]').forEach(function (el) {
+                    el.classList.toggle('d-none', el.dataset.mode !== select.value);
+                });
+            }
+            select.addEventListener('change', update);
+            update();
+        })();
+    </script>
+{% endblock %}

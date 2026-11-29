@@ -4,7 +4,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 w-100">
         <div>
             <h1 class="mb-1">Dataset Explorer</h1>
-            <p class="text-body-secondary mb-0">Browse saved datasets or select a card to view detailed records.</p>
+            <p class="text-body-secondary mb-0">Each state is saved as one dataset that gets new years added when you load it again. Select a card to see its records.</p>
         </div>
         <a class="btn btn-primary" href="{{ url_for('upload.upload_page') }}">Upload dataset</a>
     </div>
@@ -97,7 +97,7 @@
             {% else %}
                 <div class="text-center py-5">
                     <h3 class="h5">No datasets found</h3>
-                    <p class="text-body-secondary">Upload a dataset to get started.</p>
+                    <p class="text-body-secondary">Load data from EPA Retrieval or upload a file to get started.</p>
                 </div>
             {% endif %}
         </div>

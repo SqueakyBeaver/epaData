@@ -49,176 +49,239 @@
 #content > * { min-width: 0;}
 
 /* ==========================================================================
-    simple light-green theme (third version: plain, white background, light greens only).
+   Government-style green theme (final version).
    Bootstrap reads its colours from CSS variables, so overriding them here restyles the existing
    buttons, links, badges, tables and forms without touching the templates.
    To change the greens later, edit only the --epa-* colours in the first block.
+   Fonts: Merriweather (headings) and Source Sans 3 (text), loaded from Google Fonts in base.html.
    ========================================================================== */
 :root {
-  --epa-leaf:  #a5d6a7;   /* navbar, footer, badges */
-  --epa-mid:   #81c784;   /* buttons, borders, lines */
-  --epa-soft:  #c8e6c9;   /* table headers, page title strip */
-  --epa-pale:  #e8f5e9;   /* hover rows, light fills */
-  --epa-link:  #2e7d32;   /* text links (green, dark enough to read on white) */
-  --epa-text:  #222222;
+  --epa-ink:    #12301a;   /* darkest green: top strip, footer */
+  --epa-deep:   #1e5631;   /* navigation bar, table headers, headings */
+  --epa-forest: #2e7d32;   /* buttons, links */
+  --epa-mid:    #4c9a4f;   /* borders, accents */
+  --epa-leaf:   #8cc58f;   /* lines, active markers */
+  --epa-soft:   #cfe5d0;   /* title band, card headers */
+  --epa-pale:   #e6f1e6;   /* hover rows, light fills */
+  --epa-page:   #eef3ec;   /* page background */
+  --epa-line:   #b3c9b4;   /* borders of boxes */
+  --epa-text:   #1c2a1f;
+  --epa-muted:  #3f5a43;
 
-  --bs-body-font-family: "Segoe UI", Verdana, Arial, sans-serif;
+  --bs-body-font-family: "Source Sans 3", "Segoe UI", Verdana, Arial, sans-serif;
+  --bs-body-font-size: 1.05rem;
   --bs-body-color: var(--epa-text);
-  --bs-body-bg: #ffffff;
-  --bs-primary: var(--epa-mid);
-  --bs-primary-rgb: 129, 199, 132;
-  --bs-link-color: var(--epa-link);
-  --bs-link-color-rgb: 46, 125, 50;
-  --bs-link-hover-color: #1b5e20;
-  --bs-link-hover-color-rgb: 27, 94, 32;
-  --bs-heading-color: var(--epa-text);
-  --bs-border-color: #cfd8cf;
-  --bs-focus-ring-color: rgba(129, 199, 132, 0.45);
-  --bs-border-radius: 0.25rem;
-  --bs-border-radius-lg: 0.3rem;
+  --bs-body-bg: var(--epa-page);
+  --bs-primary: var(--epa-forest);
+  --bs-primary-rgb: 46, 125, 50;
+  --bs-link-color: #1b6b2a;
+  --bs-link-color-rgb: 27, 107, 42;
+  --bs-link-hover-color: var(--epa-ink);
+  --bs-link-hover-color-rgb: 18, 48, 26;
+  --bs-heading-color: var(--epa-deep);
+  --bs-border-color: var(--epa-line);
+  --bs-secondary-color: var(--epa-muted);
+  --bs-focus-ring-color: rgba(46, 125, 50, 0.4);
+  --bs-border-radius: 0;
+  --bs-border-radius-sm: 0;
+  --bs-border-radius-lg: 0;
 }
 
-body { background-color: #fff; }
+body { background-color: var(--epa-page); }
+.text-body-secondary { color: var(--epa-muted) !important; }
+a { text-underline-offset: 2px; }
 
-/* ---- headings: Trebuchet MS (a common, friendly web font), plain dark text ---- */
+/* ---- headings: Merriweather, a serif that government sites like to use ---- */
 h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
-  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-family: "Merriweather", Georgia, "Times New Roman", serif;
   font-weight: 700;
-  color: var(--epa-text);
+  color: var(--epa-deep);
 }
+code { background: var(--epa-pale); color: var(--epa-ink); padding: 0.05rem 0.3rem; border: 1px solid var(--epa-soft); }
 
-/* ---- navbar: light green, links always shown across the top ---- */
+/* ---- thin strip at the very top (see base.html) ---- */
+.top-strip { background: var(--epa-ink); color: #dbeadc; font-size: 0.85rem; padding: 0.3rem 0; }
+.top-strip .tag {
+  background: var(--epa-leaf); color: var(--epa-ink); font-weight: 700; letter-spacing: 0.04em;
+  padding: 0.05rem 0.5rem; margin-right: 0.6rem; font-size: 0.75rem; text-transform: uppercase;
+}
+.top-strip a { color: #ffffff; }
+
+/* ---- navigation bar: deep green, white links, light green rule underneath ---- */
 .navbar, .navbar.bg-body-tertiary {
-  background-color: var(--epa-leaf) !important;
-  border-bottom: 2px solid var(--epa-mid);
+  background-color: var(--epa-deep) !important;
+  border-bottom: 5px solid var(--epa-leaf);
+  padding-block: 0.4rem;
 }
-.navbar .navbar-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--epa-text);
-  font-family: "Trebuchet MS", Verdana, sans-serif;
-  font-weight: 700;
-  font-size: 1.4rem;
+.navbar .navbar-brand { display: flex; align-items: center; margin-right: 1.5rem; }
+.navbar .navbar-brand img { height: 64px; width: auto; background: #fff; padding: 4px 8px; border: 2px solid var(--epa-leaf); }
+.navbar .nav-link {
+  color: #ffffff; font-weight: 600; padding: 0.7rem 1rem; text-transform: uppercase;
+  font-size: 0.9rem; letter-spacing: 0.03em; border-bottom: 4px solid transparent;
 }
-.navbar .navbar-brand img { height: 100px; width: auto; }   /* your logo is shown at 36px tall */
-.navbar .nav-link { color: var(--epa-text); padding-inline: 0.8rem; }
-.navbar .nav-link:hover,
-.navbar .nav-link:focus { color: var(--epa-text); background-color: var(--epa-pale); border-radius: 0.25rem; }
+.navbar .nav-link:hover, .navbar .nav-link:focus {
+  color: #ffffff; background-color: var(--epa-forest); border-bottom-color: var(--epa-leaf); border-radius: 0;
+}
 .navbar-nav { flex-wrap: wrap; }
 
-/* ---- page title area: just a heading with a green line under it ---- */
+/* ---- page title box: your vine picture runs all the way round the edge, the title sits in the middle ----
+   The pictures are in epadata/static/img/ (vine-h.png, vine-h-bottom.png, vine-v.png, vine-v-right.png).
+   They are the same vine, turned to run along each edge. To change the size of the vine, change the 30px
+   in the four background-size values (it is half of the width of the picture file). */
 header.row {
-  margin-top: 1.25rem;
-  padding: 0 0.75rem 0.6rem;
-  border-bottom: 2px solid var(--epa-mid);
+  margin: 1.5rem 0.75rem 1rem;
+  padding: 3.8rem 5rem;
+  min-height: 200px;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  background-color: #f1f8f1;
+  background-image:
+    url("../img/vine-h.png"), url("../img/vine-h-bottom.png"),
+    url("../img/vine-v.png"), url("../img/vine-v-right.png");
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-position: left top, left bottom, left top, right top;
+  background-size: auto 60px, auto 60px, 60px auto, 60px auto;
+  border: 1px solid var(--epa-line);
 }
-header h1 { font-size: 1.9rem; }
+header h1 { font-size: 2rem; margin-bottom: 0.25rem; }
+header p { font-size: 1.05rem; color: var(--epa-ink); }
 
-/* ---- buttons: light green with dark text ---- */
+/* ---- buttons: square, solid green, bold ---- */
+.btn { border-radius: 0; font-weight: 600; }
 .btn-primary, .btn-success {
-  --bs-btn-color: #1b1b1b;
-  --bs-btn-bg: var(--epa-mid);
-  --bs-btn-border-color: #66bb6a;
-  --bs-btn-hover-color: #1b1b1b;
-  --bs-btn-hover-bg: #66bb6a;
-  --bs-btn-hover-border-color: #4caf50;
-  --bs-btn-active-color: #1b1b1b;
-  --bs-btn-active-bg: #66bb6a;
-  --bs-btn-active-border-color: #4caf50;
-  --bs-btn-disabled-color: #555;
-  --bs-btn-disabled-bg: var(--epa-soft);
-  --bs-btn-disabled-border-color: var(--epa-soft);
-  --bs-btn-focus-shadow-rgb: 129, 199, 132;
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: var(--epa-forest);
+  --bs-btn-border-color: var(--epa-deep);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--epa-deep);
+  --bs-btn-hover-border-color: var(--epa-ink);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: var(--epa-ink);
+  --bs-btn-active-border-color: var(--epa-ink);
+  --bs-btn-disabled-color: #ffffff;
+  --bs-btn-disabled-bg: var(--epa-mid);
+  --bs-btn-disabled-border-color: var(--epa-mid);
+  --bs-btn-focus-shadow-rgb: 46, 125, 50;
 }
-.btn-outline-primary {
-  --bs-btn-color: var(--epa-link);
-  --bs-btn-border-color: var(--epa-mid);
-  --bs-btn-hover-color: #1b1b1b;
-  --bs-btn-hover-bg: var(--epa-soft);
-  --bs-btn-hover-border-color: var(--epa-mid);
-  --bs-btn-active-color: #1b1b1b;
-  --bs-btn-active-bg: var(--epa-leaf);
-  --bs-btn-active-border-color: var(--epa-mid);
-  --bs-btn-focus-shadow-rgb: 129, 199, 132;
+.btn-outline-primary, .btn-outline-success {
+  --bs-btn-color: var(--epa-deep);
+  --bs-btn-border-color: var(--epa-forest);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--epa-forest);
+  --bs-btn-hover-border-color: var(--epa-forest);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: var(--epa-deep);
+  --bs-btn-active-border-color: var(--epa-deep);
+  --bs-btn-focus-shadow-rgb: 46, 125, 50;
+  border-width: 2px;
 }
 .btn-outline-secondary {
-  --bs-btn-color: #444;
-  --bs-btn-border-color: #aaa;
-  --bs-btn-hover-color: #1b1b1b;
-  --bs-btn-hover-bg: var(--epa-pale);
-  --bs-btn-hover-border-color: #aaa;
-  --bs-btn-active-color: #1b1b1b;
-  --bs-btn-active-bg: var(--epa-soft);
+  --bs-btn-color: var(--epa-muted);
+  --bs-btn-border-color: #7f997f;
+  --bs-btn-hover-color: var(--epa-ink);
+  --bs-btn-hover-bg: var(--epa-soft);
+  --bs-btn-hover-border-color: #7f997f;
+  --bs-btn-active-color: var(--epa-ink);
+  --bs-btn-active-bg: var(--epa-leaf);
 }
 
-/* ---- forms ---- */
+/* ---- forms: square boxes with a visible dark-green edge ---- */
+.form-label { font-weight: 600; color: var(--epa-ink); }
+.form-control, .form-select { border: 1px solid #5f7f63; border-radius: 0; background-color: #fff; }
 .form-control:focus, .form-select:focus, .form-check-input:focus {
-  border-color: var(--epa-mid);
+  border-color: var(--epa-forest);
   box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color);
 }
-.form-check-input:checked { background-color: var(--epa-mid); border-color: #66bb6a; }
+.form-check-input { border-color: #5f7f63; }
+.form-check-input:checked { background-color: var(--epa-forest); border-color: var(--epa-deep); }
+.form-text { color: var(--epa-muted); }
 
-/* ---- cards and panels: plain white boxes with a thin border, no shadows ---- */
-.card, .border.rounded, .list-group-item { border-color: var(--bs-border-color); }
-.card { background-color: #fff; box-shadow: none !important; }
-.card-header { background-color: var(--epa-soft); color: var(--epa-text); font-weight: 600; }
-.border-primary-subtle { border-color: var(--bs-border-color) !important; }
-.dataset-card:hover { border-color: var(--epa-mid); background-color: var(--epa-pale); }
-.text-bg-primary { background-color: var(--epa-leaf) !important; color: #1b1b1b !important; }
-.text-bg-success { background-color: var(--epa-leaf) !important; color: #1b1b1b !important; }
-.text-bg-secondary { background-color: #e3e6e3 !important; color: #333 !important; }
-.bg-body-tertiary { background-color: var(--epa-pale) !important; }
-.alert-info { --bs-alert-bg: var(--epa-pale); --bs-alert-border-color: var(--epa-soft); --bs-alert-color: #1b3a1d; }
-.alert-success { --bs-alert-bg: var(--epa-soft); --bs-alert-border-color: var(--epa-mid); --bs-alert-color: #1b3a1d; }
-
-/* ---- tables (static tables and DataTables) ---- */
-.table { --bs-table-striped-bg: #f6faf6; --bs-table-hover-bg: var(--epa-pale); --bs-table-bg: #fff; --bs-table-border-color: #dde5dd; }
-.table > thead > tr > th {
-  background-color: var(--epa-soft);
-  color: var(--epa-text);
-  border-bottom: 2px solid var(--epa-mid);
+/* ---- tabs of the analysis pages: look like folder tabs ---- */
+.nav-tabs { border-bottom: 3px solid var(--epa-deep); gap: 2px; }
+.nav-tabs .nav-link {
+  border: 1px solid var(--epa-line); border-bottom: 0; border-radius: 0;
+  background: var(--epa-soft); color: var(--epa-deep); font-weight: 600; margin-bottom: 0;
 }
-.table a { color: var(--epa-link); }
-.page-link { color: var(--epa-link); }
-.page-link:hover { color: #1b5e20; background-color: var(--epa-pale); }
-.page-item.active .page-link { background-color: var(--epa-mid); border-color: #66bb6a; color: #1b1b1b; }
+.nav-tabs .nav-link:hover { background: var(--epa-leaf); color: var(--epa-ink); }
+.nav-tabs .nav-link.active { background: var(--epa-deep); color: #fff; border-color: var(--epa-deep); }
 
-/* ---- Choices.js multi-select tags: light green with dark text ---- */
-.choices__list--multiple .choices__item { background-color: var(--epa-leaf); color: #1b1b1b; border-color: var(--epa-mid); }
-.choices__list--multiple .choices__item.is-highlighted { background-color: var(--epa-mid); }
+/* ---- cards: white boxes, green top edge, headings underlined ---- */
+.card, .border.rounded, .list-group-item { border-color: var(--epa-line); border-radius: 0; }
+.card { background-color: #fff; border-top: 5px solid var(--epa-deep); box-shadow: 0 2px 0 var(--epa-line) !important; }
+.card-body > h2:first-child, .card-body > div > h2:first-child { padding-bottom: 0.4rem; border-bottom: 1px solid var(--epa-soft); }
+.card-header { background-color: var(--epa-soft); color: var(--epa-ink); font-weight: 700; border-bottom: 2px solid var(--epa-mid); }
+.border-primary-subtle { border-color: var(--epa-line) !important; }
+.dataset-card:hover { border-color: var(--epa-forest); background-color: var(--epa-pale); }
+.text-bg-primary, .text-bg-success { background-color: var(--epa-deep) !important; color: #fff !important; border-radius: 0; }
+.text-bg-secondary { background-color: var(--epa-soft) !important; color: var(--epa-ink) !important; border-radius: 0; }
+.badge { border-radius: 0; }
+.bg-body-tertiary { background-color: var(--epa-pale) !important; }
+.alert { border-radius: 0; border-left-width: 8px; }
+.alert-info { --bs-alert-bg: var(--epa-pale); --bs-alert-border-color: var(--epa-mid); --bs-alert-color: var(--epa-ink); }
+.alert-success { --bs-alert-bg: var(--epa-soft); --bs-alert-border-color: var(--epa-deep); --bs-alert-color: var(--epa-ink); }
+hr { border-color: var(--epa-mid); opacity: 0.5; }
 
-/* ---- dataset carousel arrows: light green circles ---- */
+/* ---- "show details" boxes ---- */
+details { background: var(--epa-pale); border: 1px solid var(--epa-line); padding: 0.5rem 0.75rem; }
+details[open] { background: #fff; }
+details > summary { cursor: pointer; font-weight: 700; color: var(--epa-deep); }
+
+/* ---- tables: dark green header with white text, ruled rows ---- */
+.table { --bs-table-striped-bg: #f1f7f1; --bs-table-hover-bg: var(--epa-pale); --bs-table-bg: #fff; --bs-table-border-color: var(--epa-line); border: 1px solid var(--epa-line); }
+.table > thead > tr > th {
+  background-color: var(--epa-deep);
+  color: #ffffff;
+  font-weight: 600;
+  border-bottom: 3px solid var(--epa-leaf);
+}
+.table a { color: #1b6b2a; }
+.table-success, .table-success > td { --bs-table-bg: var(--epa-soft); font-weight: 700; }
+.page-link { color: var(--epa-deep); border-radius: 0; }
+.page-link:hover { color: var(--epa-ink); background-color: var(--epa-pale); }
+.page-item.active .page-link { background-color: var(--epa-deep); border-color: var(--epa-ink); color: #fff; }
+
+/* ---- charts sit in a ruled box ---- */
+.plotly-chart, #chart-area { border: 1px solid var(--epa-line); background: #fff; padding: 0.25rem; }
+
+/* ---- Choices.js multi-select tags ---- */
+.choices__list--multiple .choices__item { background-color: var(--epa-deep); color: #fff; border-color: var(--epa-ink); }
+.choices__list--multiple .choices__item.is-highlighted { background-color: var(--epa-forest); }
+
+/* ---- dataset carousel arrows ---- */
 .carousel-control-prev, .carousel-control-next { width: 2.75rem; opacity: 1; }
 .carousel-control-prev-icon, .carousel-control-next-icon {
-  background-color: var(--epa-leaf);
-  border-radius: 50%;
+  background-color: var(--epa-deep);
+  border-radius: 0;
   background-size: 55%;
   width: 2rem;
   height: 2rem;
-  filter: invert(1);
 }
 
-/* ---- home page tiles (links to the four main pages) ---- */
+/* ---- home page tiles ---- */
 .home-tiles { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
 .home-tile {
   display: block;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--epa-mid);
-  border-radius: var(--bs-border-radius);
+  padding: 1rem 1.1rem;
+  background: #fff;
+  border: 1px solid var(--epa-line);
+  border-top: 5px solid var(--epa-forest);
   color: var(--epa-text);
   text-decoration: none;
 }
-.home-tile:hover { background: var(--epa-pale); color: var(--epa-text); }
-.home-tile strong { display: block; font-family: "Trebuchet MS", Verdana, sans-serif; color: var(--epa-link); }
+.home-tile:hover { background: var(--epa-pale); color: var(--epa-text); border-top-color: var(--epa-deep); }
+.home-tile strong { display: block; font-family: "Merriweather", Georgia, serif; color: var(--epa-deep); margin-bottom: 0.25rem; }
 .home-tile span { font-size: 0.95rem; }
 
-/* ---- footer ---- */
+/* ---- footer: dark green, three columns (see base.html) ---- */
 .site-footer {
   margin-top: 3rem;
-  padding: 1rem 0;
-  background: var(--epa-leaf);
-  border-top: 2px solid var(--epa-mid);
-  font-size: 0.9rem;
+  padding: 1.5rem 0 1rem;
+  background: var(--epa-ink);
+  border-top: 6px solid var(--epa-mid);
+  color: #dbeadc;
+  font-size: 0.95rem;
 }
-.site-footer a { color: #1b5e20; }
+.site-footer h2 { font-size: 1rem; color: #ffffff; border-bottom: 1px solid var(--epa-mid); padding-bottom: 0.3rem; }
+.site-footer a { color: #bfe3c1; }
+.site-footer a:hover { color: #ffffff; }
+.site-footer ul { list-style: none; padding-left: 0; margin-bottom: 0; }
+.site-footer .legal { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #2f5a3a; font-size: 0.85rem; }

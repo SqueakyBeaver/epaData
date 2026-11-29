@@ -16,11 +16,22 @@
             crossorigin="anonymous"></script>
     {#  the logo also becomes the browser-tab icon #}
     <link rel="icon" href="{{ url_for('static', filename='img/epaDatalogo2.png') }}" type="image/png" />
+    {# NEW: fonts for the final theme (Merriweather for headings, Source Sans 3 for text) #}
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
     {% block head %}{% endblock %}
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style.css') }}" />
 </head>
 <body>
+    {# NEW: thin strip at the top. It says plainly that this is a student project, not an EPA site. #}
+    <div class="top-strip">
+        <div class="container-lg">
+            <span class="tag">Student project</span>
+            Built on public data from the U.S. EPA. This is not an official EPA website.
+        </div>
+    </div>
     <nav class="navbar navbar-expand bg-body-tertiary">
         <div class="container-fluid">
             {#  the brand link now has a logo image in front of the name. To use your own logo, save it as
@@ -42,8 +53,9 @@
                     <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('upload.upload_page') }}">Upload</a>
                     </li>
+                    {# NEW: link to the analysis pages #}
                     <li class="nav-item">
-                         <a class="nav-link" href="{{ url_for('analysis.index') }}">Analysis</a>
+                        <a class="nav-link" href="{{ url_for('analysis.index') }}">Analysis</a>
                     </li>
                     <!-- todo: add other top-level pages -->
                 </ul>
@@ -66,11 +78,32 @@
             {% block content %}{% endblock %}
         </div>
     </div>
-    {# NEW: footer #}
+    {# CHANGED: footer with three columns #}
     <footer class="site-footer">
         <div class="container-lg">
-            epaData &ndash; EPA power-sector emissions data. Source: U.S. EPA
-            <a href="https://campd.epa.gov/" target="_blank" rel="noopener">Clean Air Markets Program Data</a>.
+            <div class="row g-4">
+                <div class="col-md-5">
+                    <h2>About epaData</h2>
+                    <p class="mb-0">A course project that pulls power-plant emissions data from the EPA, lets you explore it, and
+                        tests simple prediction models on it.</p>
+                </div>
+                <div class="col-md-3">
+                    <h2>Pages</h2>
+                    <ul>
+                        <li><a href="{{ url_for('explore.dataset_explorer') }}">Dataset Explorer</a></li>
+                        <li><a href="{{ url_for('retrieve.index') }}">EPA Retrieval</a></li>
+                        <li><a href="{{ url_for('analysis.index') }}">Analysis</a></li>
+                    </ul>
+                </div>
+                <div class="col-md-4">
+                    <h2>Data source</h2>
+                    <ul>
+                        <li><a href="https://campd.epa.gov/" target="_blank" rel="noopener">EPA Clean Air Markets Program Data</a></li>
+                        <li><a href="https://www.epa.gov/chemical-research/tool-reduction-and-assessment-chemicals-and-other-environmental-impacts-traci" target="_blank" rel="noopener">EPA TRACI impact factors</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="legal">Student project for coursework. Results show potential impacts from reported emissions, not measured harm.</div>
         </div>
     </footer>
 </body>

@@ -57,13 +57,13 @@
                 </div>
                 <ol class="small mb-2">
                     <li>Emissions in short tons &times; {{ short_ton_kg }} = kilograms.</li>
-                    <li>Kilograms &times; the TRACI factor for the pollutant and category = potential impact. Pollutants are added up only within the same category; categories are never added together because their units differ.</li>
-                    <li>Impact per MWh = total impact &divide; total gross load, using only the unit-years that have both a result and a positive gross load.</li>
+                    <li>Kilograms &times; the TRACI factor for the pollutant and category = potential impact. Pollutants are only added within the same category. Categories are never added together because their units are different.</li>
+                    <li>Impact per MWh = total impact &divide; total gross load. Only unit-years with both a result and a gross load above zero are used.</li>
                 </ol>
                 <p class="small text-body-secondary mb-0">
-                    A unit-year with a missing amount for a pollutant that the category needs has no result for that category
-                    (counted under "unit-years missing"); it is never counted as zero. These are <em>potential</em> impacts for comparing
-                    groups. They do not measure actual illness, local exposure or proven environmental damage.
+                    If a unit-year is missing an amount that a category needs, it gets no result for that category. It shows up under
+                    "unit-years missing" and is never counted as zero. These are potential impacts, useful for comparing groups.
+                    They don't measure real illness, local exposure or proven damage.
                 </p>
             </div>
         </section>

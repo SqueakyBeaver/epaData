@@ -4,8 +4,8 @@
     <div class="w-100">
         <h1 class="mb-1">Compare two groups</h1>
         <p class="text-body-secondary mb-0">
-            For example Kentucky and Ohio, coal and natural gas, 2010-2014 and 2020-2024, or units with and without a scrubber.
-            The filters above limit which records are compared.
+            Try Kentucky vs. Ohio, coal vs. natural gas, 2010-2014 vs. 2020-2024, or units with and without a scrubber.
+            The filters limit which records get compared.
         </p>
     </div>
 {% endblock %}
@@ -78,11 +78,11 @@
             <div class="card-body">
                 <h2 class="h5">How to read this</h2>
                 <ul class="small mb-0">
-                    <li>Differences are <strong>B minus A</strong>. A positive number means group B is higher. The percentage is relative to A's mean.</li>
-                    <li>The <strong>95% confidence interval</strong> is the range that likely contains the true difference in means. If it includes 0, the data do not clearly show a difference.</li>
-                    <li>Two tests are shown. The <strong>Welch t-test</strong> compares means. The <strong>Mann-Whitney test</strong> compares ranks and does not assume a bell-shaped distribution, which suits emissions data that are very skewed. A p-value below 0.05 means a difference this large would be unusual if the groups were really the same.</li>
-                    <li>"Detectable difference" is <em>yes</em> only when both tests agree, <em>unclear</em> when they disagree.</li>
-                    <li><strong>Limits:</strong> a detectable difference does not show a cause (plant size, age or location can differ). Several years of the same unit are not independent, so the p-values are somewhat optimistic. Missing values are left out of each group's numbers, and "values" shows how many each result is based on.</li>
+                    <li>Differences are <strong>B minus A</strong>, so a positive number means group B is higher. The percentage is compared to A's mean.</li>
+                    <li>The <strong>95% confidence interval</strong> is the range the true difference in means probably falls in. If it includes 0, the data don't clearly show a difference.</li>
+                    <li>There are two tests. The <strong>Welch t-test</strong> compares means. The <strong>Mann-Whitney test</strong> compares ranks, which works better for emissions data because it is so skewed. A p-value under 0.05 means a gap this big would be unusual if the groups were really the same.</li>
+                    <li>"Detectable difference" says yes when both tests agree and unclear when they don't.</li>
+                    <li><strong>Limits:</strong> a difference doesn't tell you why. Plant size, age and location can all differ between groups. The same unit shows up in several years, so the p-values are a little optimistic. Missing values are left out, and "values" shows how many each result uses.</li>
                 </ul>
             </div>
         </section>

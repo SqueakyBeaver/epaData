@@ -4,8 +4,8 @@
     <div class="w-100">
         <h1 class="mb-1">TRACI Characterization Factors</h1>
         <p class="text-body-secondary mb-0">
-            EPA's TRACI gives, for each pollutant, how much one kilogram contributes to each impact category.
-            The factors stored here are multiplied by CAMPD emission masses to get <em>potential</em> impacts.
+            For each pollutant, TRACI gives how much one kilogram adds to each impact category.
+            We multiply these factors by the CAMPD emission masses to get potential impacts.
         </p>
     </div>
 {% endblock %}
@@ -17,11 +17,11 @@
             <h2 class="h5">How the calculation works</h2>
             <ol class="mb-2">
                 <li>CAMPD reports short tons. Convert to kilograms: <code>mass_kg = mass_short_tons &times; {{ short_ton_kg }}</code></li>
-                <li>For each impact category <em>c</em>: <code>impact_c = &Sigma; (mass_kg of pollutant i &times; factor of i for c)</code></li>
+                <li>For each impact category c: <code>impact_c = &Sigma; (mass_kg of pollutant i &times; factor of i for c)</code></li>
                 <li>Optionally per MWh: <code>impact intensity_c = impact_c / gross load (MWh)</code></li>
             </ol>
-            <p class="small mb-0">Each category keeps its own unit (for example kg CO2 eq); categories are never added together.
-                Results are potential impacts for comparison, not measurements of actual harm.</p>
+            <p class="small mb-0">Each category keeps its own unit (for example kg CO2 eq) and categories are never added together.
+                The results are potential impacts for comparing groups, not measured harm.</p>
         </div>
     </section>
 
@@ -72,10 +72,10 @@
             </form>
             <h3 class="h6">Or import your own reviewed file</h3>
             <p class="small">
-                A CSV with these columns: <code>{{ required_columns|join(', ') }}</code>.
-                Only rows with <code>verified</code> = <code>yes</code> are imported, the medium must be <code>air</code>,
-                and each pollutant may have only one factor per category. Importing replaces the stored factors of the
-                same TRACI version. Create the file from EPA's TRACI 2.2 spreadsheet with <code>scripts/extract_traci.py</code>.
+                Use a CSV with these columns: <code>{{ required_columns|join(', ') }}</code>.
+                Only rows marked <code>verified</code> = <code>yes</code> are imported, the medium has to be <code>air</code>,
+                and each pollutant gets one factor per category. Importing replaces the stored factors for that TRACI version.
+                You can make the file from EPA's TRACI 2.2 spreadsheet with <code>scripts/extract_traci.py</code>.
             </p>
             <form method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-end">
                 <div>

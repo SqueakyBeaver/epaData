@@ -90,9 +90,9 @@
                     </table>
                 </div>
                 <p class="small text-body-secondary mb-0">
-                    Missing values are left out of every statistic (they are not treated as zero). The standard deviation is
-                    the sample standard deviation. A quartile is the value below which 25% (Q1) or 75% (Q3) of the records fall;
-                    the interquartile range is Q3 minus Q1, the spread of the middle half of the records.
+                    Missing values are left out, not counted as zero. Standard deviation is the sample version.
+                    Q1 and Q3 are the values that 25% and 75% of the records fall below. The interquartile range is Q3 minus Q1,
+                    which is the spread of the middle half of the records.
                 </p>
             </div>
         </section>
@@ -121,8 +121,8 @@
                         </table>
                     </div>
                     <p class="small text-body-secondary mt-2 mb-0">
-                        <em>records</em> = unit-years in the group; <em>count</em> = those with a value; <em>missing</em> = records minus count.
-                        {% if 'total' in grouped[0] %}<em>total</em> adds up the values that are not missing.{% endif %}
+                        Records = unit-years in the group. Count = how many of them have a value. Missing = records minus count.
+                        {% if 'total' in grouped[0] %}Total adds up the values that are not missing.{% endif %}
                     </p>
                 </div>
             </section>

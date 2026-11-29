@@ -4,8 +4,8 @@
     <div class="w-100">
         <h1 class="mb-1">Analytical Dataset Builder</h1>
         <p class="text-body-secondary mb-0">
-            Choose which records to analyze. The filters become part of the page address, so a link
-            to this page repeats the same analysis.
+            Pick the records you want to look at. The filters are saved in the page address, so you can
+            copy the link and get the same results again.
         </p>
     </div>
 {% endblock %}
@@ -20,7 +20,7 @@
                 <div class="col-12">
                     <div class="form-text mb-2">
                         Separate several values with commas. Fuel, unit type, control and program match any
-                        text that <em>contains</em> the words. Leave everything empty to use all records.
+                        text that contains your words. Leave everything empty to use all records.
                     </div>
                     <button class="btn btn-primary" type="submit">Build dataset</button>
                     <a class="btn btn-outline-secondary" href="{{ url_for('analysis.index') }}">Clear</a>
@@ -71,9 +71,9 @@
                 <div class="card-body">
                     <h2 class="h5">Missing values</h2>
                     <p class="small text-body-secondary">
-                        A blank is never turned into zero. A derived value (intensity, heat rate, year-over-year
-                        change) stays missing when it cannot be calculated: the gross load is zero or missing,
-                        or the previous year is not in the data.
+                        A blank is never turned into zero. Calculated values (intensity, heat rate, change from last year)
+                        stay blank when they can't be worked out, for example when gross load is zero or missing
+                        or last year isn't in the data.
                     </p>
                     <div class="table-responsive">
                         <table class="table table-sm align-middle mb-0">
@@ -129,8 +129,7 @@
                     </tbody>
                 </table>
             </div>
-            <p class="small mt-2 mb-0">TRACI impact categories are calculated from the CO2, SO2 and NOx masses once factors are imported
-                on the <a href="{{ url_for('analysis.traci_page') }}">TRACI factors</a> page.</p>
+            <p class="small mt-2 mb-0">TRACI impact categories are worked out from the CO2, SO2 and NOx masses once the factors are imported on the <a href="{{ url_for('analysis.traci_page') }}">TRACI factors</a> page.</p>
         </div>
     </section>
 {% endblock %}
